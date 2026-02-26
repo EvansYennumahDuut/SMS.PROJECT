@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Student</title>
+</head>
+<body>
+
+    <h1>Edit Student Details</h1>
+
+    <p>
+        <a href="<%= student.status === 'pending' ? '/students/applicants' : '/students' %>">
+            ⬅️ Back to <%= student.status === 'pending' ? 'Pending Applicants' : 'Student Directory' %>
+        </a>
+    </p>
+
+    <fieldset>
+        <legend>System Record Info</legend>
+        <p><strong>Current Status:</strong> <%= student.status ? student.status.toUpperCase() : 'PENDING' %></p>
+        <p><strong>Official ID:</strong> <%= student.studentId || 'Not Assigned Yet (Pending)' %></p>
+    </fieldset>
+    <br>
+
+    <form action="/students/edit/<%= student._id %>" method="POST">
+
+        <fieldset>
+            <legend>Personal Information</legend>
+
+            <label for="first_name">First Name</label>
+            <input type="text" id="first_name" name="first_name" 
+                   value="<%= student.first_name %>" required>
+            <br><br>
+
+            <label for="middle_name">Middle Name</label>
+            <input type="text" id="middle_name" name="middle_name" 
+                   value="<%= student.middle_name || '' %>">
+            <br><br>
+
+            <label for="surname">Surname</label>
+            <input type="text" id="surname" name="surname" 
+                   value="<%= student.surname %>" required>
+            <br><br>
+
+            <label for="dob">Date of Birth</label>
+            <input type="date" id="dob" name="date_of_birth" 
+                   value="<%= student.date_of_birth ? new Date(student.date_of_birth).toISOString().slice(0,10) : '' %>" required>
+            <br><br>
+
+            <label for="gender">Gender</label>
+            <select id="gender" name="gender" required>
+                <option value="">Select Gender</option>
+                <option value="male" <%= student.gender === 'male' ? 'selected' : '' %>>Male</option>
+                <option value="female" <%= student.gender === 'female' ? 'selected' : '' %>>Female</option>
+            </select>
+
+        </fieldset>
+
+        <br>
+        <button type="submit">Update Student</button>
+
+    </form>
+
+</body>
+</html>

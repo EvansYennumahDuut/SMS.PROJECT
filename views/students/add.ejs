@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1.0" />
+        <title>Student Application</title>
+    </head>
+    <body>
+        <h1>Student Application Form</h1>
+
+        <form
+            action="/students/apply"
+            method="POST"
+            class="admission-form">
+            <fieldset>
+                <legend>Personal Information</legend>
+
+                <label for="first_name">First Name</label><br />
+                <input
+                    type="text"
+                    id="first_name"
+                    name="first_name"
+                    required /><br /><br />
+
+                <label for="middle_name">Middle Name</label><br />
+                <input
+                    type="text"
+                    id="middle_name"
+                    name="middle_name" /><br /><br />
+
+                <label for="surname">Surname</label><br />
+                <input
+                    type="text"
+                    id="surname"
+                    name="surname"
+                    placeholder="e.g. Duut" /><br /><br />
+
+                <label for="dob">Date of Birth</label><br />
+                <input
+                    type="date"
+                    id="dob"
+                    name="date_of_birth"
+                    required /><br /><br />
+
+                <label for="gender">Gender</label><br />
+                <select
+                    id="gender"
+                    name="gender"
+                    required>
+                    <option value="">Select Gender</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option> 
+                </select><br /><br />
+            </fieldset>
+
+            <button type="submit">Submit Application</button>
+        </form>
+
+        <br /><br />
+        <a href="/students">View Admitted Students</a> | 
+        <a href="/students/applicants">View Pending Applications</a>
+    </body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Directory</title>
+</head>
+<body>
+
+    <h1>Student Directory</h1>
+
+    <p>
+        <a href="/students/apply">➕ Submit New Application</a> | 
+        <a href="/students/applicants">📋 View Pending Applications</a>
+    </p>
+
+    <% if (students && students.length > 0) { %>
+
+        <table border="1" cellpadding="8" cellspacing="0">
+            <thead>
+                <tr>
+                    <th>Student ID</th> <th>First Name</th>
+                    <th>Middle Name</th>
+                    <th>Surname</th>
+                    <th>Gender</th>
+                    <th>Date of Birth</th>
+                    <th>Status</th> <th>Registered On</th>
+                    <th>Actions</th> </tr>
+            </thead>
+
+            <tbody>
+                <% students.forEach(student => { %>
+                    <tr>
+                        <td><strong><%= student.studentId || 'N/A' %></strong></td>
+                        
+                        <td><%= student.first_name %></td>
+                        <td><%= student.middle_name || '-' %></td>
+                        <td><%= student.surname %></td>
+                        <td><%= student.gender ? student.gender.charAt(0).toUpperCase() + student.gender.slice(1) : '-' %></td>
+                        <td><%= student.date_of_birth ? new Date(student.date_of_birth).toDateString() : '-' %></td>
+                        
+                        <td style="color: green; font-weight: bold;"><%= student.status ? student.status.toUpperCase() : '-' %></td>
+                        
+                        <td><%= student.createdAt ? new Date(student.createdAt).toDateString() : '-' %></td>
+
+                        <td>
+                            <a href="/students/edit/<%= student._id %>" style="margin-right: 10px; text-decoration: none;">✏️ Edit</a>
+
+                            <form action="/students/delete/<%= student._id %>" method="POST" style="display:inline;">
+                                <button type="submit">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                <% }) %>
+            </tbody>
+        </table>
+
+    <% } else { %>
+
+        <p>No students found. Please submit a new application.</p>
+
+    <% } %>
+
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pending Applications</title>
+</head>
+<body>
+
+    <h1>Pending Student Applications</h1>
+
+    <p>
+        <a href="/students">➡️ View Admitted Students</a> | 
+        <a href="/students/apply">➕ Submit New Application</a>
+    </p>
+
+    <% if (applicants && applicants.length > 0) { %>
+        <table border="1" cellpadding="8" cellspacing="0">
+            <thead>
+                <tr>
+                    <th>Applicant Name</th>
+                    <th>Date of Birth</th>
+                    <th>Gender</th>
+                    <th>Status</th>
+                    <th>Applied On</th>
+                    <th>Admin Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% applicants.forEach(applicant => { %>
+                    <tr>
+                        <td><%= applicant.first_name %> <%= applicant.middle_name || '' %> <%= applicant.surname %></td>
+                        
+                        <td><%= applicant.date_of_birth ? new Date(applicant.date_of_birth).toDateString() : '-' %></td>
+                        
+                        <td><%= applicant.gender ? applicant.gender.charAt(0).toUpperCase() + applicant.gender.slice(1) : '-' %></td>
+                        
+                        <td style="color: orange; font-weight: bold;"><%= applicant.status.toUpperCase() %></td>
+                        
+                        <td><%= applicant.createdAt ? new Date(applicant.createdAt).toDateString() : '-' %></td>
+                        
+                        <td>
+                            <form action="/students/approve/<%= applicant._id %>" method="POST" style="display:inline;" onsubmit="return confirm('Approve this applicant and generate an official ID?');">
+                                <button type="submit" style="background-color: #28a745; color: white; padding: 5px; border: none; cursor: pointer;">✅ Approve</button>
+                            </form>
+
+                            <form action="/students/reject/<%= applicant._id %>" method="POST" style="display:inline;" onsubmit="return confirm('Are you sure you want to reject this applicant?');">
+                                <button type="submit" style="background-color: #dc3545; color: white; padding: 5px; border: none; cursor: pointer;">❌ Reject</button>
+                            </form>
+
+                            <a href="/students/edit/<%= applicant._id %>" style="background-color: #ffc107; color: black; padding: 5px; text-decoration: none; border: solid 1px #ccc;">✏️ Edit</a>
+                        </td>
+                    </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    <% } else { %>
+        <p>No pending applications at the moment.</p>
+    <% } %>
+
+</body>
+</html>
