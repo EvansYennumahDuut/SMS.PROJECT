@@ -2,47 +2,75 @@ const express = require('express');
 const router = express.Router();
 const studentController = require('../controllers/student.controller');
 
-// ============================================================
-// PHASE 1: APPLICATION SUBMISSION (Public Facing)
-// ============================================================
-
-// GET form to apply
-router.get('/apply', studentController.getApplicationForm);
-
-// POST submitted application
-router.post('/apply', studentController.submitApplication);
+// 🛡️ Import our brand new security guards
+const {protect, authorize} = require('../middleware/auth.middleware');
 
 // ============================================================
-// PHASE 2: ADMIN DIRECTORIES (Viewing Data)
+// PHASE 3: SECURED RESTful API Routes
+// Base URL: /api/students
 // ============================================================
 
-// GET admitted students directory
-router.get('/', studentController.getStudents);
+// ------------------------------------------------------------
+// 1. APPLICATION SUBMISSION (🔓 Public facing)
+// ------------------------------------------------------------
+// Anyone can submit an application. No token required.
+router.post('/', studentController.submitApplication);
 
-// GET pending applicants directory
-router.get('/applicants', studentController.getApplicants);
+// ------------------------------------------------------------
+// 2. VIEWING DIRECTORIES (🔐 Protected)
+// ------------------------------------------------------------
+// GET Admitted Students - Admins, Teachers, and Accountants can view
+router.get(
+	'/',
+	protect,
+	authorize('admin', 'teacher', 'accountant'),
+	studentController.getStudents,
+);
 
-// ============================================================
-// PHASE 3: ADMIN WORKFLOW ACTIONS (Approve / Reject)
-// ============================================================
+// GET Pending Applicants - ONLY Admins can view pending applications
+router.get(
+	'/applicants',
+	protect,
+	authorize('admin'),
+	studentController.getApplicants,
+);
 
-// POST approve a student (Generates the UG ID)
-router.post('/approve/:id', studentController.approveStudent);
+// ------------------------------------------------------------
+// 3. ADMIN WORKFLOW ACTIONS (🔐 Strictly Admin)
+// ------------------------------------------------------------
+// PATCH Approve Student
+router.patch(
+	'/:id/approve',
+	protect,
+	authorize('admin'),
+	studentController.approveStudent,
+);
 
-// POST reject a student
-router.post('/reject/:id', studentController.rejectStudent);
+// PATCH Reject Student
+router.patch(
+	'/:id/reject',
+	protect,
+	authorize('admin'),
+	studentController.rejectStudent,
+);
 
-// ============================================================
-// PHASE 4: RECORD MANAGEMENT (Edit / Delete)
-// ============================================================
+// ------------------------------------------------------------
+// 4. RECORD MANAGEMENT (🔐 Strictly Admin)
+// ------------------------------------------------------------
+// PATCH Update Record
+router.patch(
+	'/:id',
+	protect,
+	authorize('admin'),
+	studentController.updateStudent,
+);
 
-// GET edit form for a specific record
-router.get('/edit/:id', studentController.getEditStudent);
-
-// POST update the record
-router.post('/edit/:id', studentController.updateStudent);
-
-// POST delete a record permanently
-router.post('/delete/:id', studentController.deleteStudent);
+// DELETE Record Permanently
+router.delete(
+	'/:id',
+	protect,
+	authorize('admin'),
+	studentController.deleteStudent,
+);
 
 module.exports = router;

@@ -1,47 +1,65 @@
-// 1. Import the Express tool we just installed
+require('dotenv').config();
+// 1. Import the Express tool
 const express = require('express');
 
 // 2. Initialize the Express application
 const app = express();
 
-// --- ADD THESE TWO LINES HERE ---
+// 3. Database Connection
 const connectDB = require('./config/db');
-connectDB(); 
-// --------------------------------
+connectDB();
 
-// --- Middleware Configuration ---
-app.set('view engine', 'ejs');
-// ... (leave the rest of the file exactly as it is)
+// ============================================================
+// MIDDLEWARE CONFIGURATION
+// ============================================================
 
-// 3. Configure Express Settings (Middleware)
-// Tell Express we will use EJS to write our HTML pages
-app.set('view engine', 'ejs');
+// 🌟 CRITICAL API UPGRADE: Tell Express to parse incoming JSON payloads
+app.use(express.json());
 
-// Tell Express how to read data that users submit from forms (Crucial for your Phase 1 goal!)
+// Tell Express how to read URL-encoded data
 app.use(express.urlencoded({extended: true}));
 
-// Tell Express to serve static files (like CSS or images) from a folder called 'public'
+// Serve static files (optional for API, but good to keep for uploads later)
 app.use(express.static('public'));
 
-// 4. Create a temporary test route
-// When someone visits the home page ('/'), send them this message
+// Note: EJS view engine configuration has been intentionally completely removed!
+
+// ============================================================
+// ROUTES
+// ============================================================
+
+// Base API Test Route
 app.get('/', (req, res) => {
-	res.send('Your School Management System Server is Running!');
+    res.status(200).json({
+        success: true,
+        message: 'School Management System API is Running!',
+    });
 });
 
-// 5. Student Routes (The Bridge)
-// This connects to the student.routes.js file we are about to create
+// 🔐 Auth API Routes 
+const authRoutes = require('./routes/auth.routes');
+app.use('/api/auth', authRoutes);
+
+// Student API Routes
 const studentRoutes = require('./routes/student.routes');
-app.use('/students', studentRoutes);
+app.use('/api/students', studentRoutes);
+// ============================================================
+// ERROR HANDLING
+// ============================================================
 
-// 6. 404 Error Handler 
-// Catch-all for any URL that doesn't match the routes above
+// 404 Error Handler - Now returns standard JSON format
 app.use((req, res) => {
-    res.status(404).send('404 Error: The page you are looking for does not exist.');
+	res.status(404).json({
+		success: false,
+		message:
+			'404 Error: The API endpoint you are looking for does not exist.',
+	});
 });
-// 7. Start the Server
-// Tell the app to listen for requests on port 3000
+
+// ============================================================
+// START SERVER
+// ============================================================
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-	console.log(`Server is running on http://localhost:${PORT}`);
+	console.log(`🚀 Server is running on http://localhost:${PORT}`);
 });
