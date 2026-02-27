@@ -39,6 +39,12 @@ const userSchema = new mongoose.Schema(
 			type: Boolean,
 			default: true,
 		},
+	
+		admissionStatus: {
+			type: String,
+			enum: ['pending', 'under_review', 'approved', 'rejected'],
+			default: 'pending',
+		},
 
 		// 🔁 Force password change on first login (important for hybrid workflow)
 		mustChangePassword: {

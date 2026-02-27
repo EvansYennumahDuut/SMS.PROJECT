@@ -1,74 +1,81 @@
 // ============================================================
 // 🛑 GLOBAL ERROR HANDLER
-// Purpose:
-//  - Catch all errors from controllers/middleware
-//  - Normalize known Mongoose & JWT errors
-//  - Protect sensitive stack traces in production
 // ============================================================
 
 const errorHandler = (err, req, res, next) => {
-	// Default error object
+	let error = err;
 	let statusCode = err.statusCode || 500;
-	let message = err.message || 'Server Error';
-
-	// Log detailed error internally
-	console.error(`[${new Date().toISOString()}] ${err.name}: ${err.message}`);
 
 	// ========================================================
-	// MONGOOSE ERRORS
+	// 🛠️ MONGOOSE & DATABASE ERRORS
 	// ========================================================
 
 	// Invalid ObjectId
 	if (err.name === 'CastError') {
 		statusCode = 404;
-		message = 'Resource not found. Invalid ID format.';
+		error = new Error('Resource not found. Invalid ID format.');
 	}
 
-	// Duplicate key
-	if (err.code === 11000) {
+	// Duplicate Key
+	if (err.code === 11000 && err.keyValue) {
 		statusCode = 400;
-		message = 'Duplicate field value entered.';
+		const field = Object.keys(err.keyValue)[0];
+		error = new Error(`Duplicate value for ${field}.`);
 	}
 
-	// Validation error
+	// Mongoose Validation
 	if (err.name === 'ValidationError') {
 		statusCode = 400;
-		message = Object.values(err.errors)
+		const message = Object.values(err.errors)
 			.map((val) => val.message)
 			.join(', ');
+		error = new Error(message);
 	}
 
 	// ========================================================
-	// JWT ERRORS
+	// 🔐 JWT ERRORS
 	// ========================================================
 
 	if (err.name === 'JsonWebTokenError') {
 		statusCode = 401;
-		message = 'Invalid authentication token.';
+		error = new Error('Invalid authentication token.');
 	}
 
 	if (err.name === 'TokenExpiredError') {
 		statusCode = 401;
-		message = 'Authentication token expired.';
+		error = new Error('Authentication token expired.');
 	}
 
 	// ========================================================
-	// PRODUCTION vs DEVELOPMENT RESPONSE
+	// 🤫 LOGGING
+	// ========================================================
+
+	if (statusCode >= 500) {
+		console.error(
+			`🚨 [SERVER ERROR] ${error.name || err.name}: ${error.message}`,
+		);
+		console.error(error.stack || err.stack);
+	} else if (process.env.NODE_ENV === 'development') {
+		// 🚨 FIX: Now uses the clean 'error.message'
+		console.log(`⚠️ [CLIENT ERROR] ${statusCode}: ${error.message}`);
+	}
+
+	// ========================================================
+	// 📤 RESPONSE
 	// ========================================================
 
 	if (process.env.NODE_ENV === 'development') {
 		return res.status(statusCode).json({
 			success: false,
-			error: err,
-			message,
-			stack: err.stack,
+			name: error.name || err.name,
+			message: error.message, // 🚨 FIX: Now sends the clean message
+			stack: error.stack || err.stack,
 		});
 	}
 
-	// Production-safe response
 	return res.status(statusCode).json({
 		success: false,
-		message,
+		message: error.message || 'Server Error',
 	});
 };
 
