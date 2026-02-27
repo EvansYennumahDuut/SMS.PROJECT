@@ -9,6 +9,9 @@ const app = express();
 const connectDB = require('./config/db');
 connectDB();
 
+// 🛠️ Import Global Error Handler
+const errorHandler = require('./middleware/error.middleware');
+
 // ============================================================
 // MIDDLEWARE CONFIGURATION
 // ============================================================
@@ -30,31 +33,37 @@ app.use(express.static('public'));
 
 // Base API Test Route
 app.get('/', (req, res) => {
-    res.status(200).json({
-        success: true,
-        message: 'School Management System API is Running!',
-    });
+	res.status(200).json({
+		success: true,
+		message: 'School Management System API is Running!',
+	});
 });
 
-// 🔐 Auth API Routes 
+// 🔐 Auth API Routes
 const authRoutes = require('./routes/auth.routes');
 app.use('/api/auth', authRoutes);
 
 // Student API Routes
 const studentRoutes = require('./routes/student.routes');
 app.use('/api/students', studentRoutes);
+
 // ============================================================
 // ERROR HANDLING
 // ============================================================
 
 // 404 Error Handler - Now returns standard JSON format
-app.use((req, res) => {
+// If a route doesn't match the ones above, it falls in here
+app.use((req, res, next) => {
 	res.status(404).json({
 		success: false,
 		message:
 			'404 Error: The API endpoint you are looking for does not exist.',
 	});
 });
+
+// 🚨 GLOBAL ERROR MIDDLEWARE
+// Must be exactly here! Catches all next(error) calls from controllers
+app.use(errorHandler);
 
 // ============================================================
 // START SERVER

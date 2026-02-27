@@ -1,76 +1,99 @@
+// ============================================================
+// IMPORTS
+// ============================================================
 const express = require('express');
 const router = express.Router();
 const studentController = require('../controllers/student.controller');
 
-// 🛡️ Import our brand new security guards
-const {protect, authorize} = require('../middleware/auth.middleware');
+// 🛡️ Security Middlewares
+const protect = require('../middleware/authenticate.middleware');
+const authorize = require('../middleware/authorize.middleware');
 
 // ============================================================
-// PHASE 3: SECURED RESTful API Routes
-// Base URL: /api/students
+// BASE ROUTE: /api/students
 // ============================================================
 
+// ============================================================
+// 1️⃣ PUBLIC ROUTES
+// ============================================================
+// These routes DO NOT require authentication
 // ------------------------------------------------------------
-// 1. APPLICATION SUBMISSION (🔓 Public facing)
-// ------------------------------------------------------------
-// Anyone can submit an application. No token required.
+
+// Student Application Submission
 router.post('/', studentController.submitApplication);
 
+// ============================================================
+// 2️⃣ PROTECTED ROUTES
+// ============================================================
+// All routes below require authentication
+// We isolate them in a separate router to prevent accidental exposure
 // ------------------------------------------------------------
-// 2. VIEWING DIRECTORIES (🔐 Protected)
-// ------------------------------------------------------------
-// GET Admitted Students - Admins, Teachers, and Accountants can view
-router.get(
+
+const protectedRouter = express.Router();
+
+// Apply authentication middleware to ALL protected routes
+protectedRouter.use(protect);
+
+// ============================================================
+// 3️⃣ DIRECTORY ACCESS
+// ============================================================
+
+// View Admitted Students
+// Accessible by: Admin, Teacher, Accountant
+protectedRouter.get(
 	'/',
-	protect,
 	authorize('admin', 'teacher', 'accountant'),
 	studentController.getStudents,
 );
 
-// GET Pending Applicants - ONLY Admins can view pending applications
-router.get(
+// View Pending Applicants
+// Accessible by: Admin only
+protectedRouter.get(
 	'/applicants',
-	protect,
 	authorize('admin'),
 	studentController.getApplicants,
 );
 
-// ------------------------------------------------------------
-// 3. ADMIN WORKFLOW ACTIONS (🔐 Strictly Admin)
-// ------------------------------------------------------------
-// PATCH Approve Student
-router.patch(
+// ============================================================
+// 4️⃣ ADMIN WORKFLOW ACTIONS
+// ============================================================
+
+// Approve Student
+protectedRouter.patch(
 	'/:id/approve',
-	protect,
 	authorize('admin'),
 	studentController.approveStudent,
 );
 
-// PATCH Reject Student
-router.patch(
+// Reject Student
+protectedRouter.patch(
 	'/:id/reject',
-	protect,
 	authorize('admin'),
 	studentController.rejectStudent,
 );
 
-// ------------------------------------------------------------
-// 4. RECORD MANAGEMENT (🔐 Strictly Admin)
-// ------------------------------------------------------------
-// PATCH Update Record
-router.patch(
+// ============================================================
+// 5️⃣ RECORD MANAGEMENT
+// ============================================================
+
+// Update Student Record
+protectedRouter.patch(
 	'/:id',
-	protect,
 	authorize('admin'),
 	studentController.updateStudent,
 );
 
-// DELETE Record Permanently
-router.delete(
+// Delete Student Record
+protectedRouter.delete(
 	'/:id',
-	protect,
 	authorize('admin'),
 	studentController.deleteStudent,
 );
+
+// ============================================================
+// ATTACH PROTECTED ROUTER
+// ============================================================
+// Mount protected routes under same base path
+router.use('/', protectedRouter);
 
 module.exports = router;
