@@ -33,19 +33,24 @@ app.use(express.static('public'));
 
 // Base API Test Route
 app.get('/', (req, res) => {
-	res.status(200).json({
-		success: true,
-		message: 'School Management System API is Running!',
-	});
+    res.status(200).json({
+        success: true,
+        message: 'School Management System API is Running!',
+        version: '1.0.0'
+    });
 });
 
-// 🔐 Auth API Routes
+// 🔐 Auth API Routes 
 const authRoutes = require('./routes/auth.routes');
-app.use('/api/auth', authRoutes);
+app.use('/api/v1/auth', authRoutes); 
 
-// Student API Routes
+// 🎓 Student API Routes
 const studentRoutes = require('./routes/student.routes');
-app.use('/api/students', studentRoutes);
+app.use('/api/v1/students', studentRoutes);
+
+// 🍎 Teacher API Routes
+const teacherRoutes = require('./routes/teacher.routes');
+app.use('/api/v1/teachers', teacherRoutes);
 
 // ============================================================
 // ERROR HANDLING

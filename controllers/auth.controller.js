@@ -68,7 +68,7 @@ const registerUser = asyncHandler(async (req, res, next) => {
 // Logs in a user and returns a JWT
 // ============================================================
 const loginUser = asyncHandler(async (req, res, next) => {
-	const {email, password} = req.body;
+	const {email, password} = req.body || {}; // Added fallback just in case
 
 	// 1. Validate request
 	if (!email || !password) {
@@ -109,6 +109,7 @@ const loginUser = asyncHandler(async (req, res, next) => {
 			success: true,
 			message: 'Password change required',
 			mustChangePassword: true,
+			token: generateToken(user), // 👈 Added token so they can access the update route
 		});
 	}
 
@@ -128,4 +129,50 @@ const loginUser = asyncHandler(async (req, res, next) => {
 	});
 });
 
-module.exports = {registerUser, loginUser};
+// ============================================================
+// PATCH /api/auth/update-password
+// Allows user to change their password and clears the forced flag
+// ============================================================
+const updatePassword = asyncHandler(async (req, res, next) => {
+	const {currentPassword, newPassword} = req.body || {};
+
+	if (!currentPassword || !newPassword) {
+		return next(
+			new ErrorResponse('Please provide current and new password', 400),
+		);
+	}
+
+	// 1. Find user and explicitly select the password field
+	const user = await User.findById(req.user.id).select('+password');
+
+	// 2. Verify current password is correct
+	const isMatch = await user.matchPassword(currentPassword);
+	if (!isMatch) {
+		return next(new ErrorResponse('Incorrect current password', 401));
+	}
+
+	// 3. Update the password and remove the "must change" restriction
+	user.password = newPassword;
+	user.mustChangePassword = false;
+
+	// 4. Save the user (Your User model's pre-save hook will automatically hash this!)
+	await user.save();
+
+	// 5. Generate a fresh token so they don't get logged out
+	const token = generateToken(user);
+
+	res.status(200).json({
+		success: true,
+		message: 'Password updated successfully',
+		token,
+		data: {
+			id: user._id,
+			name: user.name,
+			email: user.email,
+			role: user.role,
+			mustChangePassword: user.mustChangePassword,
+		},
+	});
+});
+
+module.exports = {registerUser, loginUser, updatePassword};
