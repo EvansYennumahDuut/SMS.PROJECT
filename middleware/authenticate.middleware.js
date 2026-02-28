@@ -3,6 +3,7 @@
 // ============================================================
 const jwt = require('jsonwebtoken');
 const User = require('../models/user.model');
+const ErrorResponse = require('../utils/errorResponse'); // 👈 Imported utility
 
 // ============================================================
 // 🛡️ PROTECT MIDDLEWARE
@@ -22,10 +23,9 @@ const protect = async (req, res, next) => {
 	// STEP 2: Guard Clause — Fail Fast
 	// ------------------------------------------------------------
 	if (!authHeader || !authHeader.startsWith('Bearer ')) {
-		return res.status(401).json({
-			success: false,
-			message: 'Not authorized. No token provided.',
-		});
+		return next(
+			new ErrorResponse('Not authorized. No token provided.', 401),
+		);
 	}
 
 	// ------------------------------------------------------------
@@ -34,10 +34,7 @@ const protect = async (req, res, next) => {
 	const token = authHeader.split(' ')[1];
 
 	if (!token) {
-		return res.status(401).json({
-			success: false,
-			message: 'Malformed authorization header.',
-		});
+		return next(new ErrorResponse('Malformed authorization header.', 401));
 	}
 
 	try {
@@ -52,30 +49,30 @@ const protect = async (req, res, next) => {
 		const user = await User.findById(decoded.id).select('-password');
 
 		if (!user) {
-			return res.status(401).json({
-				success: false,
-				message: 'User no longer exists.',
-			});
+			return next(new ErrorResponse('User no longer exists.', 401));
 		}
 
 		if (!user.isActive) {
-			return res.status(403).json({
-				success: false,
-				message: 'Account is inactive.',
-			});
+			return next(
+				new ErrorResponse('Account is inactive or suspended.', 403),
+			);
 		}
 
 		// --------------------------------------------------------
 		// STEP 6: Attach Authenticated User
 		// --------------------------------------------------------
+		// This securely passes the user (and their institution ID)
+		// down to all your controllers!
 		req.user = user;
 
 		return next();
 	} catch (error) {
-		return res.status(401).json({
-			success: false,
-			message: 'Not authorized. Invalid or expired token.',
-		});
+		// --------------------------------------------------------
+		// STEP 7: Catch JWT Errors (Expired or Invalid Signature)
+		// --------------------------------------------------------
+		return next(
+			new ErrorResponse('Not authorized. Invalid or expired token.', 401),
+		);
 	}
 };
 

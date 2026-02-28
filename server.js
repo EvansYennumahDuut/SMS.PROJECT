@@ -126,10 +126,12 @@ app.get('/', (req, res) => {
 const authRoutes = require('./routes/auth.routes');
 const studentRoutes = require('./routes/student.routes');
 const teacherRoutes = require('./routes/teacher.routes');
+const academicRoutes = require('./routes/academic.routes');
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/students', studentRoutes);
 app.use('/api/v1/teachers', teacherRoutes);
+app.use('/api/v1/academic', academicRoutes);
 
 // ============================================================
 // ❌ 404 HANDLER
