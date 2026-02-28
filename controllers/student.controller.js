@@ -3,23 +3,74 @@ const asyncHandler = require('../middleware/asyncHandler.middleware');
 const ErrorResponse = require('../utils/errorResponse');
 
 // ============================================================
-// SECTION 1: APPLICATION SUBMISSION
+// 🧠 REUSABLE QUERY HELPER
 // ============================================================
 
-// POST /api/students
+const fetchStudentsByStatus = async (
+	status,
+	page,
+	limit,
+	search,
+	includeStudentId = true,
+) => {
+	const keyword = search
+		? {
+				$or: [
+					{first_name: {$regex: search, $options: 'i'}},
+					{surname: {$regex: search, $options: 'i'}},
+					...(includeStudentId
+						? [{studentId: {$regex: search, $options: 'i'}}]
+						: []),
+				],
+			}
+		: {};
+
+	const query = {status, ...keyword};
+	const skip = (page - 1) * limit;
+
+	const [records, total] = await Promise.all([
+		Student.find(query)
+			.sort({createdAt: -1})
+			.skip(skip)
+			.limit(limit)
+			.lean(),
+		Student.countDocuments(query),
+	]);
+
+	return {records, total};
+};
+
+// ============================================================
+// SECTION 1: APPLICATION
+// ============================================================
+
 const submitApplication = asyncHandler(async (req, res, next) => {
-	const {first_name, middle_name, surname, date_of_birth, gender} = req.body;
+	const applicantData = req.validated.body;
+
+	// 🛡️ THE ULTIMATE SHIELD: Prevent duplicate submissions
+	// Checking First Name + Surname + DOB + Email
+	const existingApplication = await Student.findOne({
+		first_name: applicantData.first_name,
+		surname: applicantData.surname,
+		date_of_birth: applicantData.date_of_birth,
+		email: applicantData.email,
+	});
+
+	if (existingApplication) {
+		return next(
+			new ErrorResponse(
+				'An application for this student already exists.',
+				400,
+			),
+		);
+	}
 
 	const applicant = await Student.create({
-		first_name,
-		middle_name,
-		surname,
-		date_of_birth,
-		gender,
+		...applicantData,
 		status: 'pending',
 	});
 
-	return res.status(201).json({
+	res.status(201).json({
 		success: true,
 		message: 'Application submitted successfully.',
 		data: applicant,
@@ -27,95 +78,59 @@ const submitApplication = asyncHandler(async (req, res, next) => {
 });
 
 // ============================================================
-// SECTION 2: VIEWING RECORDS BASED ON STATUS (WITH PAGINATION)
+// SECTION 2: QUERY
 // ============================================================
 
-// GET /api/students?page=1&limit=10&search=keyword
-const getStudents = asyncHandler(async (req, res, next) => {
-	// 1. Filtering (Search by name or ID)
-	const keyword = req.query.search
-		? {
-				$or: [
-					{first_name: {$regex: req.query.search, $options: 'i'}},
-					{surname: {$regex: req.query.search, $options: 'i'}},
-					{studentId: {$regex: req.query.search, $options: 'i'}},
-				],
-			}
-		: {};
+const getStudents = asyncHandler(async (req, res) => {
+	const {page, limit, search} = req.validated.query;
 
-	const query = {status: 'admitted', ...keyword};
-
-	// 2. Pagination Math
-	const page = parseInt(req.query.page, 10) || 1;
-	const limit = parseInt(req.query.limit, 10) || 10;
-	const skip = (page - 1) * limit;
-
-	// 3. Database Execution
-	const students = await Student.find(query)
-		.sort({createdAt: -1})
-		.skip(skip)
-		.limit(limit);
-
-	const total = await Student.countDocuments(query);
+	const {records, total} = await fetchStudentsByStatus(
+		'admitted',
+		page,
+		limit,
+		search,
+		true,
+	);
 
 	res.status(200).json({
 		success: true,
-		message: 'Admitted students retrieved successfully.',
-		count: students.length,
+		count: records.length,
 		pagination: {
 			totalRecords: total,
 			currentPage: page,
 			totalPages: Math.ceil(total / limit),
 		},
-		data: students,
+		data: records,
 	});
 });
 
-// GET /api/students/applicants?page=1&limit=10&search=keyword
-const getApplicants = asyncHandler(async (req, res, next) => {
-	// 1. Filtering (Applicants don't have studentIds yet, so only search names)
-	const keyword = req.query.search
-		? {
-				$or: [
-					{first_name: {$regex: req.query.search, $options: 'i'}},
-					{surname: {$regex: req.query.search, $options: 'i'}},
-				],
-			}
-		: {};
+const getApplicants = asyncHandler(async (req, res) => {
+	const {page, limit, search} = req.validated.query;
 
-	const query = {status: 'pending', ...keyword};
-
-	// 2. Pagination Math
-	const page = parseInt(req.query.page, 10) || 1;
-	const limit = parseInt(req.query.limit, 10) || 10;
-	const skip = (page - 1) * limit;
-
-	// 3. Database Execution
-	const applicants = await Student.find(query)
-		.sort({createdAt: -1})
-		.skip(skip)
-		.limit(limit);
-
-	const total = await Student.countDocuments(query);
+	const {records, total} = await fetchStudentsByStatus(
+		'pending',
+		page,
+		limit,
+		search,
+		false,
+	);
 
 	res.status(200).json({
 		success: true,
-		message: 'Pending applicants retrieved successfully.',
-		count: applicants.length,
+		count: records.length,
 		pagination: {
 			totalRecords: total,
 			currentPage: page,
 			totalPages: Math.ceil(total / limit),
 		},
-		data: applicants,
+		data: records,
 	});
 });
 
 // ============================================================
-// SECTION 3: ADMIN DECISION ACTIONS
+// SECTION 3: ADMIN ACTIONS
 // ============================================================
 
-// PATCH /api/students/:id/approve
 const approveStudent = asyncHandler(async (req, res, next) => {
 	const applicant = await Student.findById(req.params.id);
 
@@ -127,33 +142,35 @@ const approveStudent = asyncHandler(async (req, res, next) => {
 		return next(new ErrorResponse('Applicant already processed.', 400));
 	}
 
+	// ⚠️ NOTE: Replace with atomic counter model in future
 	const shortYear = new Date().getFullYear().toString().slice(-2);
+
 	const lastStudent = await Student.findOne({
 		status: 'admitted',
 		studentId: {$regex: `${shortYear}$`},
 	}).sort({studentId: -1});
 
 	let nextSequence = 1;
-	if (lastStudent && lastStudent.studentId) {
-		const serialString = lastStudent.studentId.slice(2, -2);
-		const lastSequenceNumber = parseInt(serialString, 10);
-		if (!isNaN(lastSequenceNumber)) nextSequence = lastSequenceNumber + 1;
+	if (lastStudent?.studentId) {
+		const serial = lastStudent.studentId.slice(2, -2);
+		const parsed = parseInt(serial, 10);
+		if (!isNaN(parsed)) nextSequence = parsed + 1;
 	}
 
-	const newStudentId = `UG${nextSequence.toString().padStart(5, '0')}${shortYear}`;
+	applicant.studentId = `UG${nextSequence
+		.toString()
+		.padStart(5, '0')}${shortYear}`;
 
-	applicant.studentId = newStudentId;
 	applicant.status = 'admitted';
 	await applicant.save();
 
-	return res.status(200).json({
+	res.status(200).json({
 		success: true,
 		message: 'Applicant approved successfully.',
 		data: applicant,
 	});
 });
 
-// PATCH /api/students/:id/reject
 const rejectStudent = asyncHandler(async (req, res, next) => {
 	const applicant = await Student.findById(req.params.id);
 
@@ -168,7 +185,7 @@ const rejectStudent = asyncHandler(async (req, res, next) => {
 	applicant.status = 'rejected';
 	await applicant.save();
 
-	return res.status(200).json({
+	res.status(200).json({
 		success: true,
 		message: 'Applicant rejected successfully.',
 		data: applicant,
@@ -176,48 +193,40 @@ const rejectStudent = asyncHandler(async (req, res, next) => {
 });
 
 // ============================================================
-// SECTION 4: EDIT & DELETE RECORDS
+// SECTION 4: UPDATE & DELETE
 // ============================================================
 
-// PATCH /api/students/:id
 const updateStudent = asyncHandler(async (req, res, next) => {
-	const updateData = {};
-	if (req.body.first_name) updateData.first_name = req.body.first_name;
-	if (req.body.middle_name) updateData.middle_name = req.body.middle_name;
-	if (req.body.surname) updateData.surname = req.body.surname;
-	if (req.body.date_of_birth)
-		updateData.date_of_birth = req.body.date_of_birth;
-	if (req.body.gender) updateData.gender = req.body.gender;
+	const updateData = {...req.validated.body};
 
-	delete updateData.studentId;
+	// 🔐 Never allow these through generic update
 	delete updateData.status;
+	delete updateData.studentId;
 
-	const updatedStudent = await Student.findByIdAndUpdate(
-		req.params.id,
-		updateData,
-		{new: true, runValidators: true},
-	);
+	const updated = await Student.findByIdAndUpdate(req.params.id, updateData, {
+		new: true,
+		runValidators: true,
+	});
 
-	if (!updatedStudent) {
+	if (!updated) {
 		return next(new ErrorResponse('Record not found.', 404));
 	}
 
-	return res.status(200).json({
+	res.status(200).json({
 		success: true,
 		message: 'Student updated successfully.',
-		data: updatedStudent,
+		data: updated,
 	});
 });
 
-// DELETE /api/students/:id
 const deleteStudent = asyncHandler(async (req, res, next) => {
-	const deletedStudent = await Student.findByIdAndDelete(req.params.id);
+	const deleted = await Student.findByIdAndDelete(req.params.id);
 
-	if (!deletedStudent) {
+	if (!deleted) {
 		return next(new ErrorResponse('Record not found.', 404));
 	}
 
-	return res.status(200).json({
+	res.status(200).json({
 		success: true,
 		message: 'Student deleted successfully.',
 		data: null,

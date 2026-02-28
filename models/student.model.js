@@ -49,6 +49,14 @@ const studentSchema = new mongoose.Schema(
 			minlength: 2,
 			index: true,
 		},
+		email: {
+			type: String,
+			required: [true, 'Please provide an email address'],
+			match: [
+				/^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/,
+				'Please add a valid email',
+			],
+		},
 
 		date_of_birth: {
 			type: Date,

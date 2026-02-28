@@ -27,18 +27,25 @@ const generateToken = (user) => {
 const sendAuthResponse = (user, statusCode, res, message, extra = {}) => {
 	const token = generateToken(user);
 
+	// Build the clean base user object
+	const userData = {
+		id: user._id,
+		name: user.name,
+		email: user.email,
+		role: user.role,
+		...extra,
+	};
+
+	// 🚨 FIX 1: Only attach admissionStatus if the user is actually a student
+	if (user.role === 'student') {
+		userData.admissionStatus = user.admissionStatus;
+	}
+
 	res.status(statusCode).json({
 		success: true,
 		message,
 		token,
-		data: {
-			id: user._id,
-			name: user.name,
-			email: user.email,
-			role: user.role,
-			admissionStatus: user.admissionStatus,
-			...extra,
-		},
+		data: userData,
 	});
 };
 
@@ -47,15 +54,16 @@ const sendAuthResponse = (user, statusCode, res, message, extra = {}) => {
 // ============================================================
 
 const registerUser = asyncHandler(async (req, res, next) => {
-	const { name, email, password } = req.validated.body;
-
-	const role = 'student';
+	// Extract role if provided (e.g., by an Admin), otherwise default to 'student'
+	const {name, email, password, role = 'student'} = req.validated.body;
 
 	const user = await User.create({
 		name,
 		email,
 		password,
 		role,
+		// 🚨 FIX 2: Auto-approve staff members. Only students start as 'pending'.
+		admissionStatus: role === 'student' ? 'pending' : 'approved',
 	}).catch((err) => {
 		// Handle duplicate email error cleanly
 		if (err.code === 11000) {

@@ -3,97 +3,92 @@
 // ============================================================
 const express = require('express');
 const router = express.Router();
+
 const studentController = require('../controllers/student.controller');
 
 // 🛡️ Security Middlewares
 const protect = require('../middleware/authenticate.middleware');
 const authorize = require('../middleware/authorize.middleware');
 
-// ============================================================
-// BASE ROUTE: /api/students
-// ============================================================
+// 🛡️ Validation Middlewares
+const validate = require('../middleware/validate.middleware');
+const {
+	submitApplicationSchema,
+	getStudentsSchema,
+	updateStudentSchema,
+	idParamSchema,
+} = require('../validations/student.validation');
 
 // ============================================================
 // 1️⃣ PUBLIC ROUTES
 // ============================================================
-// These routes DO NOT require authentication
-// ------------------------------------------------------------
 
-// Student Application Submission
-router.post('/', studentController.submitApplication);
-
-// ============================================================
-// 2️⃣ PROTECTED ROUTES
-// ============================================================
-// All routes below require authentication
-// We isolate them in a separate router to prevent accidental exposure
-// ------------------------------------------------------------
-
-const protectedRouter = express.Router();
-
-// Apply authentication middleware to ALL protected routes
-protectedRouter.use(protect);
+// POST /api/v1/students
+router.post(
+	'/',
+	validate(submitApplicationSchema),
+	studentController.submitApplication,
+);
 
 // ============================================================
-// 3️⃣ DIRECTORY ACCESS
+// 🛡️ AUTHENTICATION WALL
+// ============================================================
+router.use(protect);
+
+// ============================================================
+// 2️⃣ DIRECTORY ACCESS
 // ============================================================
 
-// View Admitted Students
-// Accessible by: Admin, Teacher, Accountant
-protectedRouter.get(
+// GET /api/v1/students
+router.get(
 	'/',
 	authorize('admin', 'teacher', 'accountant'),
+	validate(getStudentsSchema),
 	studentController.getStudents,
 );
 
-// View Pending Applicants
-// Accessible by: Admin only
-protectedRouter.get(
+// GET /api/v1/students/applicants
+router.get(
 	'/applicants',
 	authorize('admin'),
+	validate(getStudentsSchema),
 	studentController.getApplicants,
 );
 
 // ============================================================
-// 4️⃣ ADMIN WORKFLOW ACTIONS
+// 3️⃣ ADMIN WORKFLOW
 // ============================================================
 
-// Approve Student
-protectedRouter.patch(
+router.patch(
 	'/:id/approve',
 	authorize('admin'),
+	validate(idParamSchema),
 	studentController.approveStudent,
 );
 
-// Reject Student
-protectedRouter.patch(
+router.patch(
 	'/:id/reject',
 	authorize('admin'),
+	validate(idParamSchema),
 	studentController.rejectStudent,
 );
 
 // ============================================================
-// 5️⃣ RECORD MANAGEMENT
+// 4️⃣ RECORD MANAGEMENT
 // ============================================================
 
-// Update Student Record
-protectedRouter.patch(
-	'/:id',
-	authorize('admin'),
-	studentController.updateStudent,
-);
-
-// Delete Student Record
-protectedRouter.delete(
-	'/:id',
-	authorize('admin'),
-	studentController.deleteStudent,
-);
-
-// ============================================================
-// ATTACH PROTECTED ROUTER
-// ============================================================
-// Mount protected routes under same base path
-router.use('/', protectedRouter);
+router
+	.route('/:id')
+	.patch(
+		authorize('admin'),
+		// 🚨 FIX: Using the single combined schema to protect both params and body!
+		validate(updateStudentSchema),
+		studentController.updateStudent,
+	)
+	.delete(
+		authorize('admin'),
+		validate(idParamSchema),
+		studentController.deleteStudent,
+	);
 
 module.exports = router;
